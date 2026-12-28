@@ -15,9 +15,6 @@ const (
 	// https://hub.docker.com/_/golang/tags?name=1.25
 	golangVersion = "1.25.5@sha256:36b4f45d2874905b9e8573b783292629bcb346d0a70d8d7150b6df545234818f"
 
-	// https://github.com/nabsul/tls-exterminator
-	tlsExterminatorVersion = "93583389e8bab9b519466d95e69e594682d8de5b"
-
 	// https://github.com/DarthSim/overmind/releases
 	overmindVersion = "2.5.1"
 
@@ -96,7 +93,7 @@ func New(
 	// +optional
 	purgeToken *dagger.Secret,
 
-	// +default="5000:changelog-2025-05-05.fly.dev:"
+	// +default="5000:changelog-2026-06-14.fly.dev:changelog.com"
 	appProxy string,
 
 	// +default="5010:changelog.place:cdn.changelog.com"
@@ -213,6 +210,9 @@ func New(
 	if err != nil {
 		return nil, err
 	}
+	if app.Host == "" {
+		return nil, errors.New("the app proxy needs a public host, e.g. 5000:app.fly.dev:changelog.com")
+	}
 	pipely.AppProxy = app
 
 	assets, err := NewProxy(assetsProxy)
@@ -238,7 +238,11 @@ func New(
 
 func (m *Pipely) app() *dagger.Container {
 	tlsExterminator := m.Golang.
-		WithExec([]string{"go", "install", "github.com/nabsul/tls-exterminator@" + tlsExterminatorVersion}).
+		WithDirectory("/src/proxy", m.Source.Directory("proxy")).
+		WithWorkdir("/src/proxy").
+		WithEnvVariable("CGO_ENABLED", "0").
+		WithExec([]string{"go", "test", "-count=1", "."}).
+		WithExec([]string{"go", "build", "-o", "/go/bin/tls-exterminator", "."}).
 		File("/go/bin/tls-exterminator")
 
 	overmind := m.Golang.
@@ -260,6 +264,7 @@ logs: bash -c 'coproc VJS { varnish-json-response; }; if [ -z "${VJS_PID}" ]; th
 		WithEnvVariable("BACKEND_APP_FQDN", m.AppProxy.Fqdn).
 		WithEnvVariable("BACKEND_APP_HOST", "localhost").
 		WithEnvVariable("BACKEND_APP_PORT", m.AppProxy.Port).
+		WithEnvVariable("APP_HOST", m.AppProxy.Host).
 		WithEnvVariable("BACKEND_ASSETS_FQDN", m.AssetsProxy.Fqdn).
 		WithEnvVariable("BACKEND_ASSETS_HOST", "localhost").
 		WithEnvVariable("BACKEND_ASSETS_PORT", m.AssetsProxy.Port).
