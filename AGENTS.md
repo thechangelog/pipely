@@ -13,7 +13,7 @@ client
         └── container — processes supervised by overmind
             │           (Procfile generated in dagger/main.go:250)
             ├── varnishd :9000 — HTTP/2, malloc storage + optional file storage
-            │   ├── app     → tls-exterminator :5000 → changelog-2025-05-05.fly.dev (Phoenix)
+            │   ├── app     → tls-exterminator :5000 → changelog-2026-06-14.fly.dev (Phoenix)
             │   ├── assets  → tls-exterminator :5010 → changelog.place (Cloudflare)
             │   ├── feeds   → tls-exterminator :5020 → feeds.changelog.place (Cloudflare)
             │   └── nightly → tls-exterminator :5030 → changelog-nightly-2023-10-10.fly.dev
@@ -21,9 +21,9 @@ client
                        piped into Vector via a bash coproc
 ```
 
-tls-exterminator exists because Varnish speaks plain HTTP: each backend
-points at `localhost:<port>`, where the proxy adds TLS + SNI to the real
-origin. Backend selection per request:
+tls-exterminator (our own copy, in `proxy/`) exists because Varnish speaks
+plain HTTP: each backend points at `localhost:<port>`, where the proxy adds
+TLS + SNI to the real origin. Backend selection per request:
 
 | Backend | Selected by                          |
 |---------|--------------------------------------|
@@ -159,7 +159,8 @@ recipe covers the need, and call that out explicitly when you do.
 - Fly app `cdn-2025-12-06`, dedicated IPv4 `137.66.16.250` (acceptance tests
   `--resolve` against it). 11 regions; HOT regions (sjc,lax,iad,fra,nrt) are
   performance-2x/4GB, COLD are performance-1x/2GB; every machine has a 200GB
-  `varnish_file_cache` volume. `VARNISH_SIZE` = 70% of RAM,
+  `varnish_file_cache` volume. `VARNISH_SIZE` is set per machine size (see
+  `docs/memory.md`),
   `VARNISH_FILE_SIZE` = 90% of disk (set by `just deploy`/`scale`, see
   `just/fly.just`). Region/sizing config: `fly.io/cdn-2025-12-06/.envrc`.
 - Fly proxy forces HTTP/1.1 via ALPN (`fly.toml`) to avoid response-body

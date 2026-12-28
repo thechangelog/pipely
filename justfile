@@ -47,11 +47,15 @@ docker-bash:
     @docker exec -it pipely.dev bash
 
 # Test workflow policy, VTC and acceptance locally
-test: test-workflows test-vtc test-acceptance-local
+test: test-workflows test-release-config test-vtc test-acceptance-local
 
 # Test workflow scheduling policy (Ruby standard library only)
 test-workflows:
     @ruby test/workflow_policy.rb
+
+# Test release planning with a fake flyctl (Ruby standard library only)
+test-release-config:
+    @ruby test/release_config.rb
 
 # Test VCL config
 test-vtc:

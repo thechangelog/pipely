@@ -7,7 +7,7 @@ OP_NAME := "op_" + OS_ALT2 + "_" + ARCH_ALT + "_v" + OP_VERSION
 [private]
 OP_DIR := LOCAL_PATH / OP_NAME / "bin"
 [private]
-OP := OP_DIR / "op"
+OP := env("OP_BIN", OP_DIR / "op")
 
 [private]
 [positional-arguments]

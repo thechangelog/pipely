@@ -36,3 +36,12 @@ FLY_APP_REGION_HOT_CPU_NUM := env("FLY_APP_REGION_HOT_CPU_NUM")
 
 [private]
 FLY_APP_REGION_HOT_MEM := env("FLY_APP_REGION_HOT_MEM")
+
+[private]
+FLY_APP_REGION_DEFAULT_CACHE := env("FLY_APP_REGION_DEFAULT_CACHE")
+
+[private]
+FLY_APP_REGION_HOT_CACHE := env("FLY_APP_REGION_HOT_CACHE")
+
+[private]
+RELEASE_PLAN := source_directory() / "../fly.io/release_plan.rb"

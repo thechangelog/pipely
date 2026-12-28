@@ -1,15 +1,19 @@
 import 'flyctl.just'
 
-# Deploy container image
+# Show what a deploy would do, without doing it
 [group('team')]
-deploy tag=_DEFAULT_TAG regions=FLY_APP_REGIONS:
-    just flyctl deploy --ha=false --image={{ APP_IMAGE }}:{{ tag }} \
-      --regions {{ regions }} \
-      --vm-cpu-kind {{ FLY_APP_REGION_HOT_CPU_KIND }} \
-      --vm-cpus {{ FLY_APP_REGION_HOT_CPU_NUM }} \
-      --vm-memory {{ FLY_APP_REGION_HOT_MEM }} \
-      --env VARNISH_SIZE=$(({{ FLY_APP_REGION_HOT_MEM }} * 70 / 100))M \
-      --env VARNISH_FILE_SIZE=$(({{ FLY_APP_DISK_SIZE }} * 90 / 100))G
+deploy-plan tag=_DEFAULT_TAG regions=FLY_APP_REGIONS:
+    @APP_IMAGE="{{ APP_IMAGE }}" ruby "{{ RELEASE_PLAN }}" describe "{{ tag }}" "{{ regions }}"
+
+# Deploy container image, one machine size at a time
+[group('team')]
+deploy tag=_DEFAULT_TAG regions=FLY_APP_REGIONS: (deploy-plan tag regions)
+    #!/usr/bin/env bash
+    set -euo pipefail
+    deploys="$(APP_IMAGE="{{ APP_IMAGE }}" ruby "{{ RELEASE_PLAN }}" deploy "{{ tag }}" "{{ regions }}")"
+    while IFS= read -r args <&3; do
+      eval "just flyctl $args"
+    done 3<<< "$deploys"
 
 # Scale app
 [group('team')]
@@ -48,7 +52,7 @@ scale-size regions=FLY_APP_REGIONS regions_hot=FLY_APP_REGIONS_HOT:
             --vm-cpu-kind {{ FLY_APP_REGION_HOT_CPU_KIND }} \
             --vm-cpus {{ FLY_APP_REGION_HOT_CPU_NUM }} \
             --vm-memory {{ FLY_APP_REGION_HOT_MEM }} \
-            --env VARNISH_SIZE=$(({{ FLY_APP_REGION_HOT_MEM }} * 70 / 100))M \
+            --env VARNISH_SIZE={{ FLY_APP_REGION_HOT_CACHE }}M \
             --env VARNISH_FILE_SIZE=$(({{ FLY_APP_DISK_SIZE }} * 90 / 100))G \
             "$machine"; \
         else \
@@ -57,7 +61,7 @@ scale-size regions=FLY_APP_REGIONS regions_hot=FLY_APP_REGIONS_HOT:
             --vm-cpu-kind {{ FLY_APP_REGION_DEFAULT_CPU_KIND }} \
             --vm-cpus {{ FLY_APP_REGION_DEFAULT_CPU_NUM }} \
             --vm-memory {{ FLY_APP_REGION_DEFAULT_MEM }} \
-            --env VARNISH_SIZE=$(({{ FLY_APP_REGION_DEFAULT_MEM }} * 70 / 100))M \
+            --env VARNISH_SIZE={{ FLY_APP_REGION_DEFAULT_CACHE }}M \
             --env VARNISH_FILE_SIZE=$(({{ FLY_APP_DISK_SIZE }} * 90 / 100))G \
             "$machine"; \
         fi; \
