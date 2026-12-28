@@ -90,6 +90,12 @@ check(out.include?('iad: 2 CPU, 4096MB memory, 2000MB memory cache') && out.incl
   check(out.include?('Release refused:'), "#{name} failed for another reason: #{out}")
 end
 
+# Scaling existing machines has the same limits
+ok, calls, out = run.call('scale-size', env: { 'FLY_APP_REGION_HOT_CACHE' => '2867' })
+check(!ok && calls.empty? && out.include?('Release refused:'), "scale-size accepted an oversized cache: #{out}")
+ok, calls, out = run.call('scale-size')
+check(ok && calls.any?, "scale-size failed: #{out}")
+
 # A failed deploy stops the rest
 ok, calls, = run.call('deploy', 'v9.9.9', fail_on: 1)
 check(!ok && calls.size == 1, 'deploy carried on after a failure')

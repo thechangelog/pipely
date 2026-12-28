@@ -17,7 +17,8 @@ import (
 // Fixed, so that kernel buffers do not hide what the proxy itself holds on to.
 const socketBuffer = 32 << 10
 
-func start(t *testing.T, h http.HandlerFunc) *httptest.Server {
+// Returns the proxy, and the host:port of the backend behind it.
+func start(t *testing.T, h http.HandlerFunc) (*httptest.Server, string) {
 	t.Helper()
 	backend := httptest.NewUnstartedServer(h)
 	backend.EnableHTTP2 = true
@@ -34,7 +35,7 @@ func start(t *testing.T, h http.HandlerFunc) *httptest.Server {
 	}
 	proxy.Start()
 	t.Cleanup(proxy.Close)
-	return proxy
+	return proxy, target.Host
 }
 
 func TestParse(t *testing.T) {
@@ -50,7 +51,7 @@ func TestParse(t *testing.T) {
 }
 
 func TestKeepsForwardedHost(t *testing.T) {
-	proxy := start(t, func(w http.ResponseWriter, r *http.Request) {
+	proxy, backendHost := start(t, func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Saw", r.Header.Get("X-Forwarded-Host"))
 		w.Header().Set("Proto", r.Proto)
 		w.Header().Set("Saw-Host", r.Host)
@@ -68,8 +69,8 @@ func TestKeepsForwardedHost(t *testing.T) {
 		if got := res.Header.Get("Saw"); got != want {
 			t.Errorf("backend saw X-Forwarded-Host %q, want %q", got, want)
 		}
-		if res.Header.Get("Proto") != "HTTP/2.0" || "http://"+res.Header.Get("Saw-Host") == proxy.URL {
-			t.Errorf("unexpected proto or host: %v", res.Header)
+		if res.Header.Get("Proto") != "HTTP/2.0" || res.Header.Get("Saw-Host") != backendHost {
+			t.Errorf("want HTTP/2.0 and host %s, got %v", backendHost, res.Header)
 		}
 	}
 }
@@ -77,7 +78,7 @@ func TestKeepsForwardedHost(t *testing.T) {
 // A backend must stop sending when nobody reads the response.
 func TestDoesNotBufferSlowDownloads(t *testing.T) {
 	var sent atomic.Int64
-	proxy := start(t, func(w http.ResponseWriter, r *http.Request) {
+	proxy, _ := start(t, func(w http.ResponseWriter, r *http.Request) {
 		chunk := make([]byte, 32<<10)
 		for r.Context().Err() == nil {
 			n, err := w.Write(chunk)
@@ -106,7 +107,11 @@ func TestDoesNotBufferSlowDownloads(t *testing.T) {
 	}
 
 	// wait until the backend has been stalled for a while
+	deadline := time.Now().Add(20 * time.Second)
 	for last := int64(-1); last != sent.Load(); time.Sleep(700 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("the backend never stopped sending")
+		}
 		last = sent.Load()
 	}
 	per := sent.Load() / downloads
@@ -118,7 +123,7 @@ func TestDoesNotBufferSlowDownloads(t *testing.T) {
 
 func TestStreamsAndRanges(t *testing.T) {
 	body := bytes.Repeat([]byte("0123456789abcdef"), 1<<18)
-	proxy := start(t, func(w http.ResponseWriter, r *http.Request) {
+	proxy, _ := start(t, func(w http.ResponseWriter, r *http.Request) {
 		http.ServeContent(w, r, "a.mp3", time.Unix(1, 0), bytes.NewReader(body))
 	})
 	for rng, want := range map[string][]byte{"": body, "bytes=1000-1999": body[1000:2000], "bytes=-10": body[len(body)-10:]} {

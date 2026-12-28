@@ -3,8 +3,8 @@
 // Based on https://github.com/nabsul/tls-exterminator (see LICENSE), with two
 // differences:
 //   - it keeps X-Forwarded-Host, which the app needs for redirects & robots.txt
-//   - it buffers at most 256KiB per response, so that memory stays low when many
-//     responses are in flight
+//   - its HTTP/2 receive window is 256KiB per response, so that memory stays low
+//     when many responses are in flight
 package main
 
 import (
@@ -19,8 +19,8 @@ import (
 )
 
 const (
-	usage                 = "Usage: tls-exterminator <port>:<host>"
-	receiveBufferPerFetch = 256 << 10
+	usage                    = "Usage: tls-exterminator <port>:<host>"
+	receiveWindowPerResponse = 256 << 10
 )
 
 func main() {
@@ -58,7 +58,7 @@ func parse(config string) (uint16, *url.URL, error) {
 
 func newTransport() *http.Transport {
 	t := http.DefaultTransport.(*http.Transport).Clone()
-	t.HTTP2 = &http.HTTP2Config{MaxReceiveBufferPerStream: receiveBufferPerFetch}
+	t.HTTP2 = &http.HTTP2Config{MaxReceiveBufferPerStream: receiveWindowPerResponse}
 	return t
 }
 

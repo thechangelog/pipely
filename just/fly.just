@@ -43,6 +43,7 @@ scale-disk regions=FLY_APP_REGIONS:
 # Scale size of app instances
 [group('team')]
 scale-size regions=FLY_APP_REGIONS regions_hot=FLY_APP_REGIONS_HOT:
+    @FLY_APP_REGIONS_HOT="{{ regions_hot }}" APP_IMAGE="{{ APP_IMAGE }}" ruby "{{ RELEASE_PLAN }}" describe "{{ _DEFAULT_TAG }}" "{{ regions }}"
     just machines \
     | awk '/({{ replace(regions, ",", "|") }}).*pipely/ { print $1, $5 }' \
     | while read machine region; do \
